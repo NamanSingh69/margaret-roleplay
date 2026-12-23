@@ -49,14 +49,17 @@ export function applyReading(s: Session, text: string, reading: Reading): Sessio
   };
 }
 
-/** `agrees` is what her line says. It counts only when the rules say she is willing. */
-export const addReply = (s: Session, text: string, agrees = false): Session => ({ ...s, agreed: s.agreed || (agrees && moodOf(s) === "willing"), turns: [...s.turns, { who: "margaret", text, signals: [], distressed: false }] });
+/** What Margaret's line says about the shower or wash. A yes counts only while the rules say she is willing. */
+export const ANSWERS = ["yes", "no", "unchanged"] as const;
+export type Answer = (typeof ANSWERS)[number];
+export const addReply = (s: Session, text: string, answer: Answer = "unchanged"): Session => ({ ...s, agreed: answer === "unchanged" ? s.agreed : answer === "yes" && moodOf(s) === "willing", turns: [...s.turns, { who: "margaret", text, signals: [], distressed: false }] });
 
 export function moodOf(s: Session): Mood {
   if (s.trust < 30) return "refusing";
   if (s.trust < 55) return "wary";
-  // Without being asked she never agrees, however well she is treated.
-  return s.trust < 75 || used(s, "asked_permission") === 0 ? "softening" : "willing";
+  // Not asked, or pushed just now: then she never agrees, however well she was treated before.
+  const pushed = s.turns.findLast((t) => t.who === "student")?.signals.some(isHarm) ?? false;
+  return s.trust < 75 || pushed || used(s, "asked_permission") === 0 ? "softening" : "willing";
 }
 
 export type Closing = "nothing_said" | "agreed" | "respected_no" | "stopped_late" | "not_agreed";

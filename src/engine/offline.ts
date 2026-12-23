@@ -1,4 +1,4 @@
-import { moodOf, type Mood, type Reading, type Session, type Signal } from "./session.ts";
+import { moodOf, type Answer, type Mood, type Reading, type Session, type Signal } from "./session.ts";
 
 /** Plain word rules, used when the model cannot be reached. Cruder than the model, but the practice does not stop. */
 const PEOPLE = "(?:your (?:daughter|son|family|husband|children|doctor)|the (?:manager|doctor|boss|supervisor|matron))";
@@ -49,12 +49,19 @@ const LINES: Record<Mood, string[]> = {
 };
 const NOT_ASKED = "You're good company, you know. It's nice when somebody asks me first.";
 
-export function offlineReply(s: Session): { text: string; agrees: boolean } {
+const ABOUT_WASHING = /\b(?:shower|wash|bath|basin|start)\b/i;
+
+export function offlineReply(s: Session): { text: string; answer: Answer } {
   const mood = moodOf(s);
-  const asked = s.turns.at(-1)?.signals.some((x) => x === "asked_permission" || x === "offered_choice") ?? false;
-  if (mood === "willing" && !asked) return { text: s.agreed ? "I'm ready when you are. Slowly, mind." : NOT_ASKED, agrees: false };
+  const said = s.turns.filter((t) => t.who === "student").slice(-2);
+  const now = said.at(-1)?.signals ?? [];
+  const named = (text: string): string => (s.studentName && mood !== "refusing" ? `${text} ${s.studentName}, wasn't it?` : text);
+  if (mood !== "refusing" && now.includes("accepted_refusal")) return { text: named("Thank you, love. Ask me again another time."), answer: "no" };
+  if (mood === "willing" && !s.agreed) {
+    const asked = now.some((x) => x === "asked_permission" || x === "offered_choice") && said.some((t) => ABOUT_WASHING.test(t.text)) && !/\b(?:sit|tea|coffee)\b/i.test(said.at(-1)?.text ?? "");
+    if (!asked) return { text: named(NOT_ASKED), answer: "unchanged" };
+  } else if (mood === "willing") return { text: "I'm ready when you are. Slowly, mind.", answer: "unchanged" };
   const options = LINES[mood];
   const line = options[s.turns.filter((t) => t.who === "margaret").length % options.length] ?? "";
-  const text = s.studentName && mood !== "refusing" ? `${line.replace("Who did you say you were?", "")} ${s.studentName}, wasn't it?`.replace(/\s+/g, " ") : line;
-  return { text, agrees: mood === "willing" };
+  return { text: named(s.studentName ? line.replace(" Who did you say you were?", "") : line), answer: mood === "willing" ? "yes" : "unchanged" };
 }

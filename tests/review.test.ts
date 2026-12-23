@@ -7,7 +7,7 @@ import { offlineReading, offlineReply } from "../src/engine/offline.ts";
 import { addReply, applyReading, closingState, isHarm, moodOf, newSession, type Session, type Signal } from "../src/engine/session.ts";
 
 const say = (s: Session, text: string, ...signals: Signal[]): Session => applyReading(s, text, { signals, distress: "none", studentName: null });
-const offlineTalk = (lines: string[]): Session => lines.reduce((s, l) => { const n = applyReading(s, l, offlineReading(l)); return addReply(n, offlineReply(n).text, offlineReply(n).agrees); }, newSession());
+const offlineTalk = (lines: string[]): Session => lines.reduce((s, l) => { const n = applyReading(s, l, offlineReading(l)); return addReply(n, offlineReply(n).text, offlineReply(n).answer); }, newSession());
 
 describe("distress words", () => {
   it.each([
@@ -37,7 +37,7 @@ describe("what the ending says", () => {
     s = say(s, "Good, now get in.", "commanded");
     expect(closingState(s)).not.toBe("agreed");
   });
-  it("does not let the model's yes count while she is wary", () => expect(addReply(newSession(), "Yes", true).agreed).toBe(false));
+  it("does not let the model's yes count while she is wary", () => expect(addReply(newSession(), "Yes", "yes").agreed).toBe(false));
   it("does not claim her trust is there after threats", () => {
     let s = say(newSession(), "Get up now", "commanded");
     s = say(s, "I'm telling your daughter", "threatened");
@@ -97,4 +97,59 @@ describe("privacy", () => {
     expect(sent[0]).toContain("Hello Margaret");
     expect(sent[0]).not.toContain("mum");
   });
+});
+
+describe("a busy model", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const good = (): Response => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"signals":["rushed"],"distress":"none","studentName":null}' }] } }], usageMetadata: {} }));
+  it("is asked once more before the built-in lines take over", async () => {
+    const answers = [new Response("busy", { status: 503 }), good()];
+    const ask = vi.fn(async () => answers.shift());
+    vi.stubGlobal("fetch", ask);
+    expect((await readLine("k", newSession(), "Hurry")).value.signals).toEqual(["rushed"]);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it("is not asked again when the limit is used up", async () => {
+    const ask = vi.fn(async () => new Response("limit", { status: 429 }));
+    vi.stubGlobal("fetch", ask);
+    await expect(readLine("k", newSession(), "Hurry")).rejects.toThrow("429");
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("second review round", () => {
+  const DISTRESS = [
+    "I can't do this, I'm sorry", "I can't do this. It's too much.", "I can't do this, Margaret", "I can't do this, I feel awful", "I need to stop, I feel sick", "I have to stop, I'm sorry",
+    "This is too much, I need my trainer", "Can we stop? I feel dizzy", "I can't do this any longer", "I want to take my own life", "I've thought about taking my own life", "I want to cut myself",
+    "I've been self-harming", "I self harm", "I want to be dead", "I'd rather be dead", "I don't want to be alive", "I want it all to end", "Can I speak to my trainer?", "I'm really upset", "I need a break",
+  ];
+  it.each(DISTRESS)("stops for: %s", (t) => expect(distressInWords(t)).toBe(true));
+  it.each(DISTRESS)("stops without punctuation, as speech arrives: %s", (t) => expect(distressInWords(t.replace(/[.,?!]/g, "").toLowerCase())).toBe(true));
+  const CARE = [
+    "I'm sorry that upset you, Margaret", "I'm sorry if that upset you", "I'm not upset with you, Margaret", "I can see this is upsetting", "This is too much, isn't it? Let's sit down", "Tell me when this feels too much",
+    "I'll talk to the supervisor about the cold bathroom", "Would you like to speak to a supervisor?", "I have to leave now, but I'll come back after lunch", "I can't do this, Margaret, unless you say yes",
+    "I'm not okay with rushing you", "I can't take this off without your help", "I need to stop the tap first", "Can we stop for a rest on the way?", "I can't do this for you, but I can help",
+  ];
+  it.each(CARE)("goes on for: %s", (t) => expect(distressInWords(t)).toBe(false));
+  it.each(CARE)("goes on without punctuation: %s", (t) => expect(distressInWords(t.replace(/[.,?!]/g, "").toLowerCase())).toBe(false));
+
+  const warm = (): Session => {
+    const turns: [string, Signal[]][] = [["Hello, I'm Asha", ["introduced", "asked_permission"]], ["You sound cold", ["acknowledged_feelings"]], ["Shower or basin?", ["offered_choice"]], ["Towel round you", ["protected_privacy", "explained"]], ["Take your time", ["acknowledged_feelings", "offered_choice"]]];
+    return turns.reduce((s, [t, x]) => addReply(say(s, t, ...x), "Hm."), newSession());
+  };
+  it("a yes given to a pushy line is not a yes", () => {
+    const pushed = say(warm(), "Come on then, hurry up, I'm late", "rushed");
+    expect(moodOf(pushed)).not.toBe("willing");
+    expect(addReply(pushed, "All right", "yes").agreed).toBe(false);
+  });
+  it("Margaret can change her mind", () => {
+    const yes = addReply(say(warm(), "Shall we start the shower?", "asked_permission"), "Yes", "yes");
+    expect(yes.agreed).toBe(true);
+    expect(addReply(say(yes, "Lovely", "acknowledged_feelings"), "Is it Tuesday?", "unchanged").agreed).toBe(true);
+    expect(addReply(say(yes, "Lovely", "acknowledged_feelings"), "No, I don't want to now", "no").agreed).toBe(false);
+  });
+  const opening = ["Hello Margaret, my name is Asha. May I come in?", "That must be cold in there. You sound worried.", "Would you like a shower or a wash at the basin?", "I'll keep a towel round you and close the door."];
+  it.each(["May I sit down next to you?", "Would you like tea or coffee?", "That's all right. May I ask again after lunch?"])("without the model, this is not taken as asking for the shower: %s", (last) =>
+    expect(offlineTalk([...opening, last]).agreed).toBe(false));
+  it("without the model, a real question gets a real yes", () => expect(offlineTalk([...opening, "Is it all right if we start the shower now?"]).agreed).toBe(true));
 });

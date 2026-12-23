@@ -1,13 +1,13 @@
 import { distressInWords } from "./distress.ts";
 import { offlineReading, offlineReply } from "./offline.ts";
-import { addReply, applyReading, type Reading, type Session, type Tokens } from "./session.ts";
+import { addReply, applyReading, type Answer, type Reading, type Session, type Tokens } from "./session.ts";
 
 /** The two jobs given to a model. Anything that throws is replaced by the word rules. */
 export interface Voice {
   read(s: Session, text: string): Promise<{ value: Reading; tokens: Tokens }>;
   reply(s: Session): Promise<{ value: Spoken; tokens: Tokens }>;
 }
-export interface Spoken { text: string; agrees: boolean }
+export interface Spoken { text: string; answer: Answer }
 export interface TurnResult { session: Session; reply: string | null; offline: boolean }
 
 const spend = (s: Session, t: Tokens): Session => ({ ...s, tokens: { input: s.tokens.input + t.input, output: s.tokens.output + t.output } });
@@ -38,5 +38,5 @@ export async function takeTurn(before: Session, text: string, voice: Voice | nul
       s = spend(s, spoken.tokens);
     } catch { offline = true; }
   }
-  return { session: addReply(s, reply.text, reply.agrees), reply: reply.text, offline };
+  return { session: addReply(s, reply.text, reply.answer), reply: reply.text, offline };
 }

@@ -1,7 +1,7 @@
 import { MODEL, sessionCostUsd } from "../engine/cost.ts";
-import { TRAINER_MESSAGE, URGENT_MESSAGE } from "../engine/distress.ts";
+import { distressInWords, TRAINER_MESSAGE, URGENT_MESSAGE } from "../engine/distress.ts";
 import { buildFeedback } from "../engine/feedback.ts";
-import { isHarm, moodOf, newSession, type Session } from "../engine/session.ts";
+import { applyReading, isHarm, moodOf, newSession, type Session } from "../engine/session.ts";
 import { takeTurn, type TurnResult } from "../engine/turn.ts";
 import { canListen, hush, listen, speak } from "./speech.ts";
 
@@ -17,6 +17,8 @@ let heard = "", problem = "", offline = false, anyOffline = false, showNotes = f
 let ear: ReturnType<typeof listen> | null = null;
 /** The student stopped the role play, by the button or by what they said. */
 let stopped = false;
+const LONGEST = 600;
+let shortened = false;
 /** Raised whenever the conversation is left, so an answer still on its way is dropped. */
 let visit = 0;
 
@@ -54,8 +56,15 @@ async function takeBreak(): Promise<void> {
 }
 
 async function send(text: string): Promise<void> {
-  const line = text.trim().slice(0, 600);
+  const line = text.trim().slice(0, LONGEST);
   if (!line || busy === "thinking") return;
+  // On everything that was said, before it is shortened and before it leaves this page.
+  if (distressInWords(text)) {
+    session = applyReading(session, line, { signals: [], distress: "clear", studentName: null });
+    await takeBreak();
+    return;
+  }
+  shortened = text.trim().length > LONGEST;
   const mine = visit;
   busy = "thinking"; heard = line; problem = "";
   render();
@@ -119,7 +128,7 @@ const start = (): Node => el("section", { className: "card" },
     el("li", { textContent: "She may still say no at the end. Respecting that is a good result." }),
     el("li", { textContent: "Margaret is not real. Do not use the name or story of anyone you care for." }),
     el("li", { textContent: "If this gets hard for you, say so or press \"I need a break\". The role play stops at once." })),
-  button("Start talking", () => { session = newSession(); offline = anyOffline = stopped = false; go("talk"); }, "primary"),
+  button("Start talking", () => { session = newSession(); offline = anyOffline = stopped = shortened = false; go("talk"); }, "primary"),
   el("p", { className: "small", textContent: `Your browser turns your speech into text, and may use its maker's online service for that. The text goes to Google's ${MODEL} to answer. This app stores no recording and no transcript.` }),
   !canListen() && el("p", { className: "note", textContent: "This browser cannot listen. You can type instead, or open this page in Chrome or Edge." }));
 
@@ -139,7 +148,7 @@ function transcript(): Node {
 const STATUS: Record<Busy, string> = { idle: "Your turn", listening: "Listening. Tap again when you have finished.", thinking: "Margaret is thinking", speaking: "Margaret is speaking" };
 
 function conversation(): Node {
-  const box = el("input", { type: "text", id: "line", maxLength: 600, autocomplete: "off", placeholder: "Type what you would say" });
+  const box = el("input", { type: "text", id: "line", maxLength: LONGEST, autocomplete: "off", placeholder: "Type what you would say" });
   const form = el("form", { className: "type", onsubmit: (e) => {
     e.preventDefault();
     if (busy === "thinking" || !box.value.trim()) return;
@@ -155,6 +164,7 @@ function conversation(): Node {
     el("header", {}, el("h1", { tabIndex: -1, textContent: "Margaret, room 12" }), el("div", { className: "row" }, button("I need a break", () => void takeBreak(), "", "break"), button("Finish", () => go("feedback"), "", "finish"))),
     session.turns.length === 0 && busy !== "thinking" && el("p", { className: "scene", textContent: "She is in her armchair by the window, in her dressing gown, with the radio on low. She looks up when you knock." }),
     transcript(),
+    shortened && el("p", { className: "note", textContent: "That was a lot at once. Margaret heard only the first part. Try shorter sentences." }),
     offline && el("p", { className: "note", textContent: "The model could not be reached, so Margaret is using simpler built-in lines." }),
     showNotes && el("p", { className: "mood", textContent: `Trainer view: Margaret is ${moodOf(session)}, trust ${session.trust} of 100` }),
     el("footer", {},

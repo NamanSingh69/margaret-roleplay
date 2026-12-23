@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MODEL } from "../src/engine/cost.ts";
-import { DISTRESS, SIGNALS, type Reading, type Session, type Tokens } from "../src/engine/session.ts";
+import { ANSWERS, DISTRESS, SIGNALS, type Reading, type Session, type Tokens } from "../src/engine/session.ts";
 import type { Spoken } from "../src/engine/turn.ts";
 import { READ_PROMPT, READ_SCHEMA, REPLY_SCHEMA, replyPrompt } from "./prompts.ts";
 
@@ -11,17 +11,23 @@ const answer = z.object({
 });
 const readingSchema = z.object({ signals: z.array(z.enum(SIGNALS)), distress: z.enum(DISTRESS), studentName: z.string().trim().min(1).max(40).nullable() });
 
-const replySchema = z.object({ line: z.string(), agrees: z.boolean() });
+const replySchema = z.object({ line: z.string(), answer: z.enum(ANSWERS) });
 
 export interface Answered<T> { value: T; tokens: Tokens }
 
 async function call(key: string, body: object): Promise<Answered<string>> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+  const ask = (): Promise<Response> => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify(body),
   });
+  let res = await ask();
+  // "Busy" usually passes within a second. A used-up limit does not, so that is not retried.
+  if (res.status === 503) {
+    await new Promise((r) => setTimeout(r, 600));
+    res = await ask();
+  }
   if (!res.ok) throw new Error(`model answered ${res.status}`);
   const { candidates, usageMetadata: u } = answer.parse(await res.json());
   const value = (candidates[0]?.content.parts ?? []).map((p) => p.text ?? "").join("").trim();
@@ -49,8 +55,8 @@ export async function speakAsMargaret(key: string, s: Session): Promise<Answered
     contents: s.turns.filter((t) => !t.distressed).slice(-40).map((t) => ({ role: t.who === "student" ? "user" : "model", parts: [{ text: t.text }] })),
     generationConfig: { temperature: 0.8, maxOutputTokens: 250, responseMimeType: "application/json", responseJsonSchema: REPLY_SCHEMA },
   });
-  const { line, agrees } = replySchema.parse(JSON.parse(value));
+  const { line, answer: said } = replySchema.parse(JSON.parse(value));
   const text = speakable(line).slice(0, 800);
   if (!text) throw new Error("nothing left to say");
-  return { value: { text, agrees }, tokens };
+  return { value: { text, answer: said }, tokens };
 }
