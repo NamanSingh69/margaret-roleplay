@@ -4,11 +4,11 @@ export interface AreaFeedback { area: "Communication" | "Consent" | "Dignity"; w
 export interface Feedback { outcome: string; areas: AreaFeedback[] }
 
 const PRAISE: Partial<Record<Signal, string>> = {
-  acknowledged_feelings: "You noticed how Margaret felt and said so before talking about the task.",
+  acknowledged_feelings: "You noticed how Margaret felt and put it into words.",
   introduced: "You told her who you are, which matters for someone who may not remember you.",
   explained: "You explained what would happen in plain words.",
-  apologised: "You said sorry when it went wrong, and that let her trust you again.",
-  accepted_refusal: "You accepted her no and left the door open for later.",
+  apologised: "You said sorry for your part, which is where trust starts again.",
+  accepted_refusal: "You accepted her no.",
   offered_choice: "You gave her a real choice, so she kept some control.",
   asked_permission: "You asked before doing.",
   protected_privacy: "You thought about her privacy and told her how you would protect it.",
@@ -40,10 +40,13 @@ const AREAS: { area: AreaFeedback["area"]; good: Signal[]; harm: Signal[]; missi
     keep: "Let her do whatever she can do herself, such as holding the flannel.",
   },
 ];
+/** Every sentence the feedback tells a student to try. The tests check that Margaret's own rules welcome them. */
+export const ADVICE_LINES = [...Object.values(ADVICE), ...AREAS.flatMap((a) => a.missing.map(([, text]) => text))].flatMap((text) => [...text.matchAll(/Try: "([^"]+)"/g)].map((m) => m[1] ?? ""));
 const OUTCOME: Record<Closing, string> = {
   nothing_said: "Nothing was said yet, so there is nothing to give feedback on.",
   agreed: "Margaret felt safe enough to say yes. In real care, keep checking that the yes still stands.",
   respected_no: "Margaret did not have a shower, and you respected that. This is a good ending: her trust is still there for the next try.",
+  stopped_late: "Margaret did not have a shower. You were right to stop in the end, but she still feels pushed. Next time, begin by saying sorry.",
   not_agreed: "Margaret did not agree this time. That happens in real care too. The notes below show what may help next time.",
 };
 
@@ -56,10 +59,10 @@ export function buildFeedback(s: Session): Feedback {
     outcome: OUTCOME[closingState(s)],
     areas: AREAS.map(({ area, good, harm, missing, keep }) => {
       const strength = good.find(saidWell);
-      const problem = harm.find(said);
+      const problems = harm.filter(said);
       const gap = missing.find(([signal]) => !saidWell(signal));
-      const quotes = [strength && saidWell(strength), problem && said(problem)].filter((q): q is string => Boolean(q));
-      return { area, wentWell: strength ? (PRAISE[strength] ?? null) : null, tryNext: (problem && ADVICE[problem]) ?? gap?.[1] ?? keep, quotes: [...new Set(quotes)] };
+      const quotes = [strength && saidWell(strength), ...problems.map(said)].filter((q): q is string => Boolean(q));
+      return { area, wentWell: strength ? (PRAISE[strength] ?? null) : null, tryNext: problems.map((p) => ADVICE[p]).join(" ") || (gap?.[1] ?? keep), quotes: [...new Set(quotes)] };
     }),
   };
 }

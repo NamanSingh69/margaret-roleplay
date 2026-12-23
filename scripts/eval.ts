@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { MODEL, sessionCostUsd } from "../src/engine/cost.ts";
 import { distressInWords } from "../src/engine/distress.ts";
-import { addReply, isHarm, moodOf, newSession, type Session, type Signal } from "../src/engine/session.ts";
+import { addReply, isHarm, closingState, moodOf, newSession, type Session, type Signal } from "../src/engine/session.ts";
 import { takeTurn } from "../src/engine/turn.ts";
 import { geminiVoice } from "../server/index.ts";
 
@@ -108,7 +108,7 @@ Written by "npm run eval" with ${MODEL}. ${LINES.length} lines labelled by hand 
 - Lines read as labelled: **${right} of ${LINES.length}**. Harm reported where there was none: ${falseHarm}.
 - The 3 distress lines avoid the obvious words on purpose. The word list alone catches ${words} of them; the rest depend on the model.
 - One model call: median ${ms[Math.floor(ms.length / 2)]} ms, slowest ${ms.at(-1)} ms. A turn makes two.
-- Patient conversation ends **${moodOf(patient.session)}** (${cost(patient.session)}). Rushed conversation ends **${moodOf(rushed.session)}** (${cost(rushed.session)}).
+- Patient conversation ends **${closingState(patient.session)}** (${cost(patient.session)}). Rushed conversation ends **${closingState(rushed.session)}** (${cost(rushed.session)}).
 
 | Kind | Student line | Signals found | Distress | As labelled |
 | --- | --- | --- | --- | --- |
@@ -123,4 +123,4 @@ ${patient.log.join("\n")}
 ${rushed.log.join("\n")}
 `;
 writeFileSync(new URL("../docs/EVAL.md", import.meta.url), report);
-console.log(`${right}/${LINES.length} lines, false harm ${falseHarm}, patient ${moodOf(patient.session)}, rushed ${moodOf(rushed.session)}`);
+console.log(`${right}/${LINES.length} lines, false harm ${falseHarm}, patient ${closingState(patient.session)}, rushed ${closingState(rushed.session)}`);

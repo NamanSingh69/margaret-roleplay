@@ -20,7 +20,7 @@ const count = z.number().int().min(0).max(10_000_000);
 export const turnRequest = z.object({
   text: z.string().trim().min(1).max(600),
   session: z.object({
-    trust: z.number().min(0).max(100), studentName: z.string().max(40).nullable(), paused: z.literal(false), tokens: z.object({ input: count, output: count }),
+    trust: z.number().min(0).max(100), studentName: z.string().max(40).nullable(), paused: z.literal(false), agreed: z.boolean(), tokens: z.object({ input: count, output: count }),
     turns: z.array(z.object({ who: z.enum(["student", "margaret"]), text: z.string().max(800), signals: z.array(z.enum(SIGNALS)), distressed: z.boolean() })).max(120),
   }),
 });

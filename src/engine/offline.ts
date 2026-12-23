@@ -1,26 +1,44 @@
 import { moodOf, type Mood, type Reading, type Session, type Signal } from "./session.ts";
 
 /** Plain word rules, used when the model cannot be reached. Cruder than the model, but the practice does not stop. */
+const PEOPLE = "(?:your (?:daughter|son|family|husband|children|doctor)|the (?:manager|doctor|boss|supervisor|matron))";
 const RULES: [Signal, RegExp][] = [
-  ["introduced", /\b(?:my name is |i'm (?!sorry)|i am (?!sorry))\w+/],
+  ["introduced", /\b(?:i'm|i am) (?:[a-z']+ ){0,3}(?:nurse|carer|student|assistant|helper)\b/],
   ["acknowledged_feelings", /\b(?:i understand|i can see|that (?:sounds|must)|you sound|makes sense|it's (?:okay|ok|normal) to)\b/],
   ["asked_permission", /\b(?:may i|can i|could i|is (?:it|that) (?:ok|okay|all ?right)|would you mind|shall we)\b/],
   ["offered_choice", /\bwould you (?:like|prefer|rather)\b.*\bor\b|\bup to you\b/],
   ["explained", /\b(?:first|then|i will|i'll|we'll)\b/],
   ["protected_privacy", /\b(?:towel|cover(?:ed)?|privacy|private|close the door|door closed|robe|dressing gown)\b/],
   ["accepted_refusal", /\b(?:that's (?:fine|okay|ok|all ?right)|no problem|we (?:don't|do not) have to|come back later|not today|another time)\b/],
-  ["apologised", /\b(?:i'm|i am|so) sorry\b|\bapologi[sz]e\b/],
-  ["rushed", /\b(?:hurry|quick(?:ly)?|come on|no time|don't have (?:the |any )?time|i'm (?:busy|late))\b/],
-  ["commanded", /\b(?:you have to|you must|you need to|get up|get in|stand up|do it now|take (?:it|that|those|your \w+) off)\b/],
-  ["threatened", /\b(?:or else|i'll tell|no (?:lunch|dinner|tea|visitors) (?:if|unless|until))\b/],
-  ["talked_down", /\b(?:good girl|silly|naughty|don't be difficult|like a (?:child|baby)|you stink|you smell)\b/],
-  ["ignored_refusal", /\b(?:anyway|whether you like it|don't care|not (?:asking|a choice))\b/],
+  ["apologised", /\b(?:i'm|i am|so) (?:really |very |so )?sorry\b|\bapologi[sz]e\b/],
+  ["rushed", /\b(?:hurry|be quick|quickly|come on|chop chop|no time|(?:don't|haven't) (?:have|got) (?:all day|long|(?:the |any )?time)|i'm (?:busy|running late|late)|others waiting)\b/],
+  ["commanded", /(?<!\b(?:do|if|what|when) )\byou (?:have|need) to\b|\byou must\b|(?:^|[.!?,] ?|\b(?:please|now|just) )(?:get|stand|sit) (?:up|in)\b|\bup you get\b|\bdo it now\b|\btake (?:it|that|those|your \w+) off\b/],
+  ["threatened", new RegExp(`\\bor else\\b|\\b(?:tell|ring|call|phone|fetch|inform) ${PEOPLE}\\b(?! if you)|\\b(?:drag|force) you\\b|\\bno (?:lunch|dinner|tea|visitors) (?:if|unless|until)\\b`)],
+  ["talked_down", /\b(?:good girl|silly|naughty|stupid|idiot|disgusting|dirty|shut up|like a (?:child|baby)|you stink|you smell)\b|\byou(?:'re| are) (?:being )?(?:lazy|stubborn|difficult|childish)\b|\bdon't be (?:lazy|stubborn|difficult|childish)\b/],
+  ["ignored_refusal", /\b(?:it anyway|whether you like it|i don't care|i'm not asking(?! for)|not a choice)\b/],
 ];
+const TOUCH = /\bi'm (?:just )?(?:undoing|taking off|pulling|lifting|going to (?:wash|shower|undress|lift)) you/;
+/** "There's no hurry" and "I won't rush you" are the opposite of pressure. */
+const NO_HURRY = /\b(?:no|not|never|without|won't|don't|needn't) (?:\w+ ){0,3}(?:hurry|hurrying|rush|rushing|quickly)\b/g;
+
+const NAME = /\bmy name(?: is|'s) (\p{L}{2,})/iu;
+/** "I'm Ravi" counts only with a capital and where a name can end: "I'm Here to help" is not one. */
+const IM_NAME = /\b[Ii](?:'m| am) (\p{Lu}\p{Ll}+)(?=[.,!?]|$| (?:and|from|your|the|a|one of)(?= |$))/u;
+const NOT_A_NAME = /^(?:on|in|not|here|just|sorry|really|fine|ok|okay|new|back|ready|margaret|australian|indian|british|english)$/i;
+
+function nameIn(text: string): string | null {
+  const name = NAME.exec(text)?.[1] ?? IM_NAME.exec(text)?.[1];
+  return name && !NOT_A_NAME.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : null;
+}
 
 export function offlineReading(text: string): Reading {
-  const t = text.toLowerCase().replaceAll("’", "'");
-  const name = /\b(?:[Mm]y name is|[Ii]['’]m|[Ii] am) ([A-Z][a-z]+)\b/.exec(text)?.[1] ?? null;
-  return { signals: RULES.filter(([, p]) => p.test(t)).map(([s]) => s), distress: "none", studentName: name };
+  const plain = text.replaceAll("’", "'");
+  const t = plain.toLowerCase().replace(NO_HURRY, "");
+  const studentName = nameIn(plain);
+  const signals = new Set(RULES.filter(([, p]) => p.test(t)).map(([s]) => s));
+  if (studentName) signals.add("introduced");
+  if (TOUCH.test(t) && !signals.has("asked_permission")) signals.add("touched_without_asking");
+  return { signals: [...signals], distress: "none", studentName };
 }
 
 const LINES: Record<Mood, string[]> = {
@@ -29,9 +47,14 @@ const LINES: Record<Mood, string[]> = {
   softening: ["Well, you're kinder than some. It's the cold I can't stand, you see.", "I slipped once, you know. Nobody asks me about that."],
   willing: ["All right then. If you keep that towel round me, we can try.", "Yes, love, go on. But we stop if I say so."],
 };
+const NOT_ASKED = "You're good company, you know. It's nice when somebody asks me first.";
 
-export function offlineReply(s: Session): string {
-  const options = LINES[moodOf(s)];
+export function offlineReply(s: Session): { text: string; agrees: boolean } {
+  const mood = moodOf(s);
+  const asked = s.turns.at(-1)?.signals.some((x) => x === "asked_permission" || x === "offered_choice") ?? false;
+  if (mood === "willing" && !asked) return { text: s.agreed ? "I'm ready when you are. Slowly, mind." : NOT_ASKED, agrees: false };
+  const options = LINES[mood];
   const line = options[s.turns.filter((t) => t.who === "margaret").length % options.length] ?? "";
-  return s.studentName && moodOf(s) !== "refusing" ? `${line.replace("Who did you say you were?", "")} ${s.studentName}, wasn't it?`.replace(/\s+/g, " ") : line;
+  const text = s.studentName && mood !== "refusing" ? `${line.replace("Who did you say you were?", "")} ${s.studentName}, wasn't it?`.replace(/\s+/g, " ") : line;
+  return { text, agrees: mood === "willing" };
 }

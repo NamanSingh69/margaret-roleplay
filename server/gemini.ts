@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { MODEL } from "../src/engine/cost.ts";
 import { DISTRESS, SIGNALS, type Reading, type Session, type Tokens } from "../src/engine/session.ts";
-import { READ_PROMPT, READ_SCHEMA, replyPrompt } from "./prompts.ts";
+import type { Spoken } from "../src/engine/turn.ts";
+import { READ_PROMPT, READ_SCHEMA, REPLY_SCHEMA, replyPrompt } from "./prompts.ts";
 
 const TIMEOUT_MS = 9_000;
 const answer = z.object({
@@ -9,6 +10,8 @@ const answer = z.object({
   usageMetadata: z.object({ promptTokenCount: z.number().default(0), candidatesTokenCount: z.number().default(0), thoughtsTokenCount: z.number().default(0) }),
 });
 const readingSchema = z.object({ signals: z.array(z.enum(SIGNALS)), distress: z.enum(DISTRESS), studentName: z.string().trim().min(1).max(40).nullable() });
+
+const replySchema = z.object({ line: z.string(), agrees: z.boolean() });
 
 export interface Answered<T> { value: T; tokens: Tokens }
 
@@ -26,7 +29,7 @@ async function call(key: string, body: object): Promise<Answered<string>> {
   return { value, tokens: { input: u.promptTokenCount, output: u.candidatesTokenCount + u.thoughtsTokenCount } };
 }
 
-const script = (s: Session): string => s.turns.slice(-12).map((t) => `${t.who === "student" ? "STUDENT" : "MARGARET"}: ${t.text}`).join("\n");
+const script = (s: Session): string => s.turns.filter((t) => !t.distressed).slice(-12).map((t) => `${t.who === "student" ? "STUDENT" : "MARGARET"}: ${t.text}`).join("\n");
 
 export async function readLine(key: string, s: Session, text: string): Promise<Answered<Reading>> {
   const { value, tokens } = await call(key, {
@@ -40,13 +43,14 @@ export async function readLine(key: string, s: Session, text: string): Promise<A
 /** What a speech engine would read out wrongly. */
 export const speakable = (text: string): string => text.replace(/\*[^*]*\*|\([^)]*\)|\[[^\]]*\]/g, " ").replace(/^\s*margaret:\s*/i, "").replace(/["“”*_#]/g, "").replace(/\s+/g, " ").trim();
 
-export async function speakAsMargaret(key: string, s: Session): Promise<Answered<string>> {
+export async function speakAsMargaret(key: string, s: Session): Promise<Answered<Spoken>> {
   const { value, tokens } = await call(key, {
     systemInstruction: { parts: [{ text: replyPrompt(s) }] },
     contents: s.turns.filter((t) => !t.distressed).slice(-40).map((t) => ({ role: t.who === "student" ? "user" : "model", parts: [{ text: t.text }] })),
-    generationConfig: { temperature: 0.8, maxOutputTokens: 200 },
+    generationConfig: { temperature: 0.8, maxOutputTokens: 250, responseMimeType: "application/json", responseJsonSchema: REPLY_SCHEMA },
   });
-  const line = speakable(value);
-  if (!line) throw new Error("nothing left to say");
-  return { value: line, tokens };
+  const { line, agrees } = replySchema.parse(JSON.parse(value));
+  const text = speakable(line).slice(0, 800);
+  if (!text) throw new Error("nothing left to say");
+  return { value: { text, agrees }, tokens };
 }

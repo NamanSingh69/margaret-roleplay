@@ -20,20 +20,33 @@ const PROBLEM: Record<string, string> = {
   network: "Speech recognition needs the internet. You can type instead.",
 };
 
-/** Listens for one line. Calls `done` once, with the text, or with null and a reason (null reason when cancelled). */
-export function listen(onWords: (text: string) => void, done: (text: string | null, problem: string | null) => void): { finish(): void; cancel(): void } {
+const PAUSE_MS = 2_500;
+/**
+ * Listens for one line and calls `done` once: with the text, or with null and a reason (no reason when cancelled).
+ * A line ends when the student says so or is quiet for a moment, so a pause for thought does not cut it in half.
+ */
+export function listen(delay: number, onWords: (text: string) => void, done: (text: string | null, problem: string | null) => void): { finish(): void; cancel(): void } {
   const Make = maker();
-  if (!Make) { done(null, "This browser cannot listen. Use Chrome or Edge, or type instead."); return { finish: () => undefined, cancel: () => undefined }; }
+  if (!Make) { setTimeout(() => done(null, "This browser cannot listen. Use Chrome or Edge, or type instead.")); return { finish: () => undefined, cancel: () => undefined }; }
   const r = new Make();
-  let text = "", problem: string | null = null, cancelled = false;
+  let text = "", problem: string | null = null, over = false, quiet: ReturnType<typeof setTimeout> | undefined;
+  const end = (line: string | null, why: string | null): void => { if (over) return; over = true; clearTimeout(quiet); clearTimeout(begin); done(line, why); };
   r.lang = "en-AU";
   r.interimResults = true;
-  r.continuous = false;
-  r.onresult = (e) => { text = Array.from(e.results, (x) => x[0].transcript).join(" ").trim(); onWords(text); };
+  r.continuous = true;
+  r.onresult = (e) => {
+    text = Array.from(e.results, (x) => x[0].transcript.trim()).join(" ").trim();
+    onWords(text);
+    clearTimeout(quiet);
+    quiet = setTimeout(() => r.stop(), PAUSE_MS);
+  };
   r.onerror = (e) => { if (e.error !== "aborted") problem = PROBLEM[e.error] ?? "Listening stopped. Tap the button and try again."; };
-  r.onend = () => { if (cancelled) done(null, null); else done(text || null, text ? null : (problem ?? PROBLEM["no-speech"] ?? null)); };
-  r.start();
-  return { finish: () => r.stop(), cancel: () => { cancelled = true; r.abort(); } };
+  r.onend = () => end(text || null, text ? null : (problem ?? PROBLEM["no-speech"] ?? null));
+  const begin = setTimeout(() => r.start(), delay);
+  return {
+    finish: () => r.stop(),
+    cancel: () => { end(null, null); r.abort(); },
+  };
 }
 
 /** Best first: an Australian or British woman's voice. The names are those of Chrome, Edge, Windows and macOS. */

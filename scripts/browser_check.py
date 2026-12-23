@@ -25,7 +25,7 @@ window.SpeechRecognition = window.webkitSpeechRecognition = class {
   stop() { this.onend(); }
   abort() { this.onend(); }
 };
-window.say = (text) => { const e = window.__ear; e.onresult({results: [{isFinal: true, 0: {transcript: text}}]}); e.onend(); };
+window.say = (text) => { const e = window.__ear; window.__ear = null; e.onresult({results: [{isFinal: true, 0: {transcript: text}}]}); e.onend(); };
 """
 
 with sync_playwright() as p:
@@ -39,6 +39,7 @@ with sync_playwright() as p:
 
     def say(text):
         page.get_by_role("button", name="Tap to talk").click()
+        page.wait_for_timeout(60)
         page.evaluate("t => say(t)", text)
 
     page.screenshot(path=shots / "1-start.png", full_page=True)
@@ -53,8 +54,9 @@ with sync_playwright() as p:
     page.screenshot(path=shots / "2-talk.png", full_page=True)
 
     page.get_by_role("button", name="Tap to talk").click()
-    page.evaluate("__ear.onerror({error: 'not-allowed'}); __ear.onend()")
-    check("a blocked microphone is explained", page.get_by_text("The microphone is blocked").count() == 1)
+    page.wait_for_timeout(60)
+    page.evaluate("__ear.onerror({error: 'not-allowed'}); __ear.onend(); __ear = null")
+    check("a blocked microphone is explained", "microphone is blocked" in page.locator("#heard").inner_text())
 
     page.get_by_role("button", name="Type instead").click()
     page.get_by_label("Say it in writing").fill("<img src=x onerror=alert(1)> Hurry up, you have to shower now")
@@ -63,6 +65,20 @@ with sync_playwright() as p:
     check("a double click sends once", page.locator("li.student").count() == 2)
     check("typed markup stays text", page.locator("li img").count() == 0)
     page.get_by_role("button", name="Tap to talk").wait_for()
+
+    check("the keyboard stays on the button after a turn", page.evaluate("document.activeElement.id") == "send")
+    mic = page.get_by_role("button", name="Tap to talk")
+    mic.focus()
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(60)
+    check("the keyboard stays on the microphone button", page.evaluate("document.activeElement.id") == "mic")
+    page.get_by_label("Say it in writing").fill("Take your time, Margaret")
+    page.get_by_role("button", name="Send").click()
+    page.locator("li.margaret").nth(2).wait_for()
+    check("typing works while the microphone is open", page.get_by_text("Take your time, Margaret").count() == 1)
+    mic.wait_for()
+    check("whose turn it is gets announced", page.locator("#live").inner_text() == "Your turn")
+    page.evaluate("__ear = null")
 
     say("I can't do this, I'm crying")
     page.get_by_text("Let's stop here for now").wait_for()
@@ -85,6 +101,12 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Tap to talk").wait_for()
     say("I'm having a panic attack")
     page.get_by_text("Let's stop here for now").wait_for()
+    page.get_by_role("button", name="go back to Margaret").click()
+    page.evaluate("__spoken.length = 0")
+    page.get_by_role("button", name="I need a break").click()
+    check("the break button speaks the trainer message", "trainer" in page.evaluate("__spoken.at(-1) || ''"))
+    page.get_by_role("button", name="End here").click()
+    check("the feedback sends a student who stopped to the trainer", page.get_by_text("please still talk to your trainer").count() == 1)
     check("distress is caught without a connection", True)
 
     wide = page.evaluate("document.documentElement.scrollWidth > innerWidth")

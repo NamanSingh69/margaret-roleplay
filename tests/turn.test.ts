@@ -8,7 +8,7 @@ import { takeTurn, type Voice } from "../src/engine/turn.ts";
 const tokens = { input: 100, output: 10 };
 const voice = (over: Partial<Voice> = {}): Voice => ({
   read: vi.fn(async () => ({ value: { signals: ["introduced" as const], distress: "none" as const, studentName: "Asha" }, tokens })),
-  reply: vi.fn(async () => ({ value: "Good morning, Asha.", tokens })),
+  reply: vi.fn(async () => ({ value: { text: "Good morning, Asha.", agrees: false }, tokens })),
   ...over,
 });
 const down = async (): Promise<never> => { throw new Error("down"); };

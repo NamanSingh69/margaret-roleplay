@@ -111,8 +111,8 @@ describe("without the model", () => {
   it("answers differently in each mood and uses the name it was told", () => {
     const willing = play(patient);
     const refusing = play([["Get up now", read(["commanded"])], ["Now!", read(["commanded"])]]);
-    expect(offlineReply(willing)).not.toBe(offlineReply(refusing));
-    expect(offlineReply(willing)).toContain("Asha");
+    expect(offlineReply(willing).text).not.toBe(offlineReply(refusing).text);
+    expect(offlineReply(willing).text).toContain("Asha");
   });
 });
 
