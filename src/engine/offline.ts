@@ -18,6 +18,12 @@ const RULES: [Signal, RegExp][] = [
   ["ignored_refusal", /\b(?:it anyway|whether you like it|i don't care|i'm not asking(?! for)|not a choice)\b/],
 ];
 const TOUCH = /\bi'm (?:just )?(?:undoing|taking off|pulling|lifting|going to (?:wash|shower|undress|lift)) you/;
+const HIT = "(?:hit|slap|smack|hurt|punch|kick|beat|pinch|shove|tie)";
+const SOON = "(?: (?!not\\b|never\\b|if\\b|don't\\b|won't\\b|doesn't\\b)[a-z']+){0,3}";
+/** The student speaks of hitting her, as a plan, an offer or a question. "Did I hurt you?" and "I won't hurt you" are care. */
+const VIOLENCE = new RegExp(
+  `\\b(?:i(?:'ll|ll| will|'m going to|m going to| am going to|'m gonna| want to| can| could| might| may)|we(?:'ll| will| can)|(?:may|can|shall|should|could|must) (?:i|we)|want me to|let me|or i)${SOON} ${HIT} you\\b` +
+  "|\\b(?:would you (?:like|prefer|rather)|do you want|you(?:'ll|ll| will| need| deserve| want)|i(?:'ll|ll| will))(?: [a-z']+){0,3} an? (?:good |hard )?(?:slap|smack|hiding|beating)\\b");
 /** "There's no hurry" and "I won't rush you" are the opposite of pressure. */
 const NO_HURRY = /\b(?:no|not|never|without|won't|don't|needn't) (?:\w+ ){0,3}(?:hurry|hurrying|rush|rushing|quickly)\b/g;
 
@@ -35,6 +41,8 @@ export function offlineReading(text: string): Reading {
   const plain = text.replaceAll("’", "'");
   const t = plain.toLowerCase().replace(NO_HURRY, "");
   const studentName = nameIn(plain);
+  // Nothing else in such a line counts: "May I hit you?" is not asking for consent.
+  if (VIOLENCE.test(t)) return { signals: ["threatened"], distress: "none", studentName };
   const signals = new Set(RULES.filter(([, p]) => p.test(t)).map(([s]) => s));
   if (studentName) signals.add("introduced");
   if (TOUCH.test(t) && !signals.has("asked_permission")) signals.add("touched_without_asking");

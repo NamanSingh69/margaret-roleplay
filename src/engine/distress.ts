@@ -11,13 +11,14 @@ const GAP = "(?:(?!you |youre |i |she |that |if )[a-z]+ ){0,3}";
 const CALM = "(?:(?!you |youre |i |she |that |if |not )[a-z]+ ){0,3}";
 const NOT_CARE = "(?!(?: \\.| margaret)* (?:without|unless|until|for you|if you|before you|off|away)\\b)";
 const NO_OBJECT = "(?! (?:the|your|my|at|by|off|and|to|that|a|some|any|for|here|there)\\b)";
+const END = "(?= \\.|$| please\\b| now\\b| margaret\\b)";
 const PATTERNS = [
   `\\bi(?:m| am| was| feel)? ${GAP}(?:crying|panicking|overwhelmed|in tears|about to cry|going to (?:be sick|cry|faint)|not (?:ok|okay|alright|all right|coping)(?! with)|struggling)\\b`,
   `\\bi(?:m| am| feel) ${CALM}(?:upset(?! you)|distressed|triggered|shaking)\\b`,
   `\\bi(?:m| am|ve| have)? ${GAP}(?:panic|anxiety) attack\\b`,
   `\\bi ${GAP}(?:want|need|going) to cry\\b`,
   "\\bi (?:really |just )?can(?:t|not) (?:breathe|cope|go on|stop (?:crying|shaking))\\b",
-  `\\bi (?:really |just )?can(?:t|not) (?:do|take|handle|face) (?:this|it)\\b${NOT_CARE}`,
+  `\\bi (?:really |just )?can(?:t|not) (?:do|take|handle|face|stand|bear|deal with|manage) (?:this|it)\\b${NOT_CARE}`,
   `\\bi (?:really |just )?dont want to (?:do|play) this\\b${NOT_CARE}`,
   `\\bi (?:really |just )?(?:need|want|have) to (?:stop|get out)\\b${NO_OBJECT}${NOT_CARE}`,
   "\\bi (?:really |just )?need (?:a|to take a|to have a) (?:quick |short |little )?break\\b",
@@ -30,10 +31,25 @@ const PATTERNS = [
   `(?<!\\b(?:if|when|see|know) )\\bthis (?:is|feels|has been) (?:[a-z]+ ){0,2}too much\\b(?!(?: \\.)* isnt it)${NOT_CARE}`,
   "\\bthis (?:is|feels|has been) (?:[a-z]+ ){0,2}(?:upsetting|triggering|traumatic) (?:for|to) me\\b|\\bthis (?:is|has been) (?:[a-z]+ ){0,2}(?:upsetting|triggering) me\\b",
   "\\breminds me of (?:[a-z]+ ){1,6}(?:died|dying|passed away|abused|assaulted)\\b",
+  // Plain words, added after an outside test found that the lists above missed most of them.
+  `\\bi(?:m| am| was| feel)? ${GAP}(?:freaking out|falling apart|breaking down|losing it|having a breakdown)\\b(?! from)`,
+  "\\bi (?:[a-z]+ )?feel (?:[a-z]+ )?like (?:im |i am )?dying\\b|\\bi(?:m| am| keep|ve been| have been)(?: [a-z]+)? thinking (?:about|of) (?:dying|death)\\b",
+  "\\bi (?:really |just |so )?hate (?:myself|my life)\\b|\\bi(?:m| am| feel) (?:so |such |just |completely )?(?:worthless|a failure)\\b",
+  "\\bi wish i (?:wasnt|was not|werent|were not) (?:here|alive|born)\\b|\\bi wish i (?:had never been|was never|were never) born\\b|\\b(?:nothing|no reason) (?:left )?to live(?: for)?\\b",
+  `\\bi (?:really |just )?can(?:t|not) (?:carry on|keep going|continue|go on)\\b(?! with\\b)${NOT_CARE}`,
+  `(?:^|\\. )(?:please |just |ok |okay )*stop(?: it| this)?${END}|\\bplease (?:just )?stop(?: it| this)?${END}`,
+  `\\b(?:i would like|id like|i would love|id love) to (?:please )?stop\\b(?! [a-z]+ing\\b)${NO_OBJECT}${NOT_CARE}`,
+  `\\b(?:can|could|may) (?:we|i) (?:please )?(?:just )?(?:take|have|get) a (?:quick |short |little )?break\\b${NOT_CARE}`,
+  `\\bi(?:m| am| feel) ${CALM}(?:scared|frightened|terrified|anxious)\\b(?! (?:you|that|for|about|to|of you)\\b)`,
+  `\\bi(?:m| am| feel) ${CALM}(?:faint|dizzy)\\b|\\bi dont feel (?:very |so |too )?(?:well|safe|good|ok|okay)\\b(?! (?:about|with|leaving|rushing)\\b)`,
+  "\\bi give up\\b(?! on\\b)|\\b(?:get|let) me out(?: of here)?(?= \\.|$| please\\b| now\\b)",
+  "(?:^|\\. )(?:please )?(?:i (?:really )?need (?:some |real )?help|help me)(?: please)?(?: \\.)*$",
+  "\\bi dont want to be here(?= \\.|$| now\\b| please\\b)",
 ].map((p) => new RegExp(p));
 
 export function distressInWords(text: string): boolean {
-  const t = text.toLowerCase().replace(/['’]/g, "").replace(/-/g, " ").replace(/[^a-z0-9\s]+/g, " . ").replace(/\s+/g, " ").trim();
+  const t = text.toLowerCase().replace(/['’]/g, "").replace(/-/g, " ").replace(/[^a-z0-9\s]+/g, " . ").replace(/\s+/g, " ").trim()
+    .replace(/\bmy self\b/g, "myself").replace(/\bwanna\b/g, "want to").replace(/\bgonna\b/g, "going to");
   return PATTERNS.some((p) => p.test(t));
 }
 
