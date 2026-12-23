@@ -72,7 +72,7 @@ export function geminiVoice(key: string): Voice {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const key = process.env.GEMINI_API_KEY;
-  const port = Number(process.env.PORT ?? 8787);
+  const port = Number(process.env.PORT ?? 8790);
   // Only this computer can reach it: there is no login, and every turn uses the key.
   app(key ? geminiVoice(key) : null).listen(port, "127.0.0.1", () => console.log(`Margaret is ready at http://localhost:${port}${key ? "" : " (no GEMINI_API_KEY, so she uses her built-in lines)"}`));
 }

@@ -1,6 +1,6 @@
 # Demo video: 3 minutes, one take
 
-Before you start: `npm start`, open http://localhost:8787 in Chrome, headphones on, allow the microphone. Try one line first.
+Before you start: `npm start`, open http://localhost:8790 in Chrome, headphones on, allow the microphone. Try one line first.
 Record the screen with sound and your microphone (Windows: Win + Shift + S, then the video icon; switch on both audio buttons).
 
 **0:00 - 0:20, what it is.** "This is Margaret. She is fictional, she is 82, her memory slips a little, and she does not want a shower. I speak, she answers. How I speak decides how she feels."

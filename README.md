@@ -8,7 +8,7 @@ You need Node 22.18 or newer, and Chrome or Edge for the voice input.
 
 1. `npm install`
 2. Set `GEMINI_API_KEY` (a free key from Google AI Studio is enough). Without a key it still runs, with simpler built-in answers.
-3. `npm start`, then open http://localhost:8787
+3. `npm start`, then open http://localhost:8790
 
 ## How it is built
 
