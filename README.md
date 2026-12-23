@@ -7,7 +7,7 @@ A small voice role play for aged care students. The student speaks with Margaret
 You need Node 22.18 or newer, and Chrome or Edge for the voice input.
 
 1. `npm install`
-2. Set `GEMINI_API_KEY` (a free key from Google AI Studio is enough). Without a key it still runs, with simpler built-in answers.
+2. Set `GEMINI_API_KEY` (a free key from Google AI Studio is enough). Without a key it still runs, with simple word rules in place of the model. They miss threats and distress that the model would hear, so use that only to look around, not with students.
 3. `npm start`, then open http://localhost:8790
 
 ## How it is built
@@ -19,7 +19,7 @@ You need Node 22.18 or newer, and Chrome or Edge for the voice input.
 
 ## Checks
 
-- `npm run ci`: types, 366 tests, build
+- `npm run ci`: types, 512 tests, build
 - `bash scripts/check.sh`: walks the page in a real browser (needs Python with Playwright)
 - `npm run eval`: 23 labelled lines and two whole talks against the real model, about 4 minutes. The last result is in [docs/EVAL.md](docs/EVAL.md).
 

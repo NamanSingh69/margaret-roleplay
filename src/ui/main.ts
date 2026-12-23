@@ -127,7 +127,7 @@ const start = (): Node => el("section", { className: "card" },
   el("ul", {},
     el("li", { textContent: "She may still say no at the end. Respecting that is a good result." }),
     el("li", { textContent: "Margaret is not real. Do not use the name or story of anyone you care for." }),
-    el("li", { textContent: "If this gets hard for you, say so or press \"I need a break\". The role play stops at once." })),
+    el("li", { textContent: "If this gets hard for you, say or press \"I need a break\". The role play stops at once." })),
   button("Start talking", () => { session = newSession(); offline = anyOffline = stopped = shortened = false; go("talk"); }, "primary"),
   el("p", { className: "small", textContent: `Your browser turns your speech into text, and may use its maker's online service for that. The text goes to Google's ${MODEL} to answer. This app stores no recording and no transcript.` }),
   !canListen() && el("p", { className: "note", textContent: "This browser cannot listen. You can type instead, or open this page in Chrome or Edge." }));

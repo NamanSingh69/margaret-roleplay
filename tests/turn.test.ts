@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { app } from "../server/index.ts";
@@ -63,5 +64,16 @@ describe("the server", () => {
   it.each([["broken JSON", "{"], ["an empty line", { session: newSession(), text: "  " }], ["a very long line", { session: newSession(), text: "a".repeat(601) }], ["an invented signal", { session: { ...newSession(), turns: [{ who: "student", text: "x", signals: ["perfect"], distressed: false }] }, text: "x" }], ["a paused session", { session: { ...newSession(), paused: true }, text: "x" }]])(
     "refuses %s", async (_n, value) => expect((await post(value)).status).toBe(400));
   it("refuses a huge body", async () => expect((await post("a".repeat(200_000))).status).toBe(413));
+  it("still answers after a very long talk", async () => {
+    const turns = Array.from({ length: 300 }, (_, i) => ({ who: i % 2 ? "margaret" : "student", text: "Would you like tea?", signals: [], distressed: false }));
+    const r = await post({ session: { ...newSession(), turns }, text: "Would you like tea?" });
+    expect(r.status).toBe(200);
+    expect((await r.json()).session.turns).toHaveLength(302);
+  });
+  const statusFor = (host: string): Promise<number | undefined> => new Promise((done, fail) => {
+    request(`${base}/api/turn`, { method: "POST", headers: { host, "content-type": "application/json" } }, (r) => { r.resume(); done(r.statusCode); }).on("error", fail).end(JSON.stringify({ session: newSession(), text: "Hello" }));
+  });
+  it.each(["evil.example", "evil.example:8790", "localhost.evil.example", "127.0.0.1.evil.example"])("refuses a request sent to the name %s", async (host) => expect(await statusFor(host)).toBe(403));
+  it.each(["localhost:8790", "localhost", "127.0.0.1:8790", "LOCALHOST:8790"])("answers a request sent to %s", async (host) => expect(await statusFor(host)).toBe(200));
   it("does not serve files outside the site", async () => expect((await fetch(`${base}/..%2f..%2fpackage.json`)).status).toBe(404));
 });

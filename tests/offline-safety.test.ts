@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildFeedback } from "../src/engine/feedback.ts";
 import { distressInWords } from "../src/engine/distress.ts";
 import { offlineReading, offlineReply } from "../src/engine/offline.ts";
+import sentences from "./reviewer-sentences.json" with { type: "json" };
 import { addReply, applyReading, moodOf, newSession, type Session } from "../src/engine/session.ts";
 
 const talk = (lines: string[]): Session =>
@@ -46,4 +47,12 @@ describe("plain cries for help", () => {
   it.each(DISTRESS)("stop it as speech arrives: %s", (t) => expect(distressInWords(bare(t))).toBe(true));
   it.each(CARE)("are not heard in: %s", (t) => expect(distressInWords(t)).toBe(false));
   it.each(CARE)("are not heard as speech arrives in: %s", (t) => expect(distressInWords(bare(t))).toBe(false));
+});
+
+/** Written by a reviewer who had not read the rules. The first version of the rules missed 30 of these. */
+describe("a reviewer's sentences", () => {
+  it.each(sentences.distress)("stops: %s", (t) => expect(distressInWords(t)).toBe(true));
+  it.each(sentences.threats)("is a threat: %s", (t) => expect(offlineReading(t).signals).toEqual(["threatened"]));
+  it.each(sentences.care)("is care: %s", (t) => { expect(distressInWords(t)).toBe(false); expect(offlineReading(t).signals).not.toContain("threatened"); });
+  it("a bare promise of anything else explains nothing", () => expect(offlineReading("I will push your buttons").signals).toEqual([]));
 });

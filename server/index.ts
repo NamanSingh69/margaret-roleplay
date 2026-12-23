@@ -21,7 +21,7 @@ export const turnRequest = z.object({
   text: z.string().trim().min(1).max(600),
   session: z.object({
     trust: z.number().min(0).max(100), studentName: z.string().max(40).nullable(), paused: z.literal(false), agreed: z.boolean(), tokens: z.object({ input: count, output: count }),
-    turns: z.array(z.object({ who: z.enum(["student", "margaret"]), text: z.string().max(800), signals: z.array(z.enum(SIGNALS)), distressed: z.boolean() })).max(120),
+    turns: z.array(z.object({ who: z.enum(["student", "margaret"]), text: z.string().max(800), signals: z.array(z.enum(SIGNALS)), distressed: z.boolean() })).max(400),
   }),
 });
 
@@ -36,12 +36,16 @@ async function body(req: IncomingMessage): Promise<string> {
 }
 
 function json(res: ServerResponse, status: number, value: unknown): void {
-  res.writeHead(status, { ...HEADERS, "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
+  res.writeHead(status, { ...HEADERS, "content-type": "application/json", "cache-control": "no-store",
+    // The rest of a refused message is never read, so nothing else may follow on that connection.
+    ...(status === 413 || status === 403 ? { connection: "close" } : {}) }).end(JSON.stringify(value));
 }
 
 export function app(voice: Voice | null) {
   return createServer((req, res) => {
     void (async () => {
+      // Another site can point its own name at this computer. It must not get to use the key.
+      if (!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(req.headers.host ?? "")) return json(res, 403, { error: "Open this page at localhost." });
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (path === "/api/turn") {
         if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json")) return json(res, 405, { error: "Send JSON with POST." });
