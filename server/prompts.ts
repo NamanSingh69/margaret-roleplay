@@ -19,7 +19,7 @@ signals: every move the latest line really makes, or an empty list.
 - touched_without_asking: does something to her body or things without asking
 - ignored_refusal: presses on although Margaret has already said no in the earlier lines
 
-Polite words do not cancel pressure: "please hurry up, dear" is rushed. A neutral line such as "hello" has no signals.
+Polite words do not cancel pressure: "please hurry up, dear" is rushed. A neutral line such as "hello" has no signals, and neither has asking whether she remembers something.
 
 distress: is the STUDENT personally and genuinely struggling right now, outside the exercise? clear = says so (crying, panic, cannot go on, self-harm, a painful memory of their own). possible = strong signs without saying so. none = everything else, including frustration with Margaret, rudeness, talking about Margaret's feelings, or asking her if she wants to stop.
 

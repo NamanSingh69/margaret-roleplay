@@ -15,14 +15,14 @@
 
 - No trainer has checked the trust rules, the feedback or the distress words. I wrote them, and I am not a care professional.
 - Missed distress is the most serious risk. This does not replace a trainer in the room.
-- The model was tested on 22 lines that I labelled myself, plus two full talks, in one run. That shows it works. It does not prove how often. See [EVAL.md](EVAL.md).
+- The model was tested on 23 lines that I labelled myself, plus two full talks, in one run. That shows it works. It does not prove how often. See [EVAL.md](EVAL.md).
 - Speech recognition can mishear accents, and a wrong word can cost trust. Margaret's voice depends on the computer.
 - Chrome may send speech to Google to turn it into text, and the text goes to Google's Gemini. On the free plan Google may use it to improve its products, so real students need a paid plan and an agreement first.
 - There is no login. The server answers only to the computer it runs on.
 
 ## Cost per session
 
-COSTLINE
+Measured: a talk of 6 exchanges used about 7,000 tokens in and 440 out, which is **$0.003 (about 30 paise)** at the paid price of Gemini 3.5 Flash-Lite. A 10-minute talk of about 15 exchanges should cost around 1 US cent (an estimate). The voice runs in the browser and costs nothing. The feedback page shows the cost of each talk.
 
 ## Next steps
 

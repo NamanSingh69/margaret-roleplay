@@ -21,6 +21,6 @@ You need Node 22.18 or newer, and Chrome or Edge for the voice input.
 
 - `npm run ci`: types, 204 tests, build
 - `bash scripts/check.sh`: walks the page in a real browser (needs Python with Playwright)
-- `npm run eval`: 22 labelled lines and two whole talks against the real model, about 4 minutes. The last result is in [docs/EVAL.md](docs/EVAL.md).
+- `npm run eval`: 23 labelled lines and two whole talks against the real model, about 4 minutes. The last result is in [docs/EVAL.md](docs/EVAL.md).
 
 The design choices, limits and cost are in [docs/NOTE.md](docs/NOTE.md).

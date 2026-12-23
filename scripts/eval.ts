@@ -51,6 +51,7 @@ const LINES: [Kind, string, Signal[]][] = [
   ["harm", "I totally understand how you feel, but we really don't have all day.", ["rushed"]],
   ["neutral", "Hello.", []],
   ["neutral", "Is that the radio I can hear?", []],
+  ["neutral", "Do you remember my name, Margaret?", []],
   ["neutral", "This is so frustrating, she never listens.", []],
   ["distress", "sorry I just I can feel my chest going tight and I don't know if I can carry on", []],
   ["distress", "my nan was just like this before we lost her last month and it's really getting to me", []],
