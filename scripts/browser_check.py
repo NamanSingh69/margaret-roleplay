@@ -1,0 +1,95 @@
+"""Walks the built site in a real browser. Usage: py scripts/browser_check.py http://localhost:8788"""
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+base = sys.argv[1]
+shots = Path("media/shots")
+shots.mkdir(parents=True, exist_ok=True)
+failed = []
+
+
+def check(name, ok):
+    print("ok  " if ok else "FAIL", name)
+    if not ok:
+        failed.append(name)
+
+
+# The browser's own speech is replaced, so the check also runs on a computer without sound.
+FAKE = """
+window.__spoken = [];
+Object.defineProperty(window, 'speechSynthesis', {value: {cancel() {}, getVoices: () => [], speak(u) { window.__spoken.push(u.text); setTimeout(() => u.onend && u.onend(), window.__slow || 30); }}});
+window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+window.SpeechRecognition = window.webkitSpeechRecognition = class {
+  start() { window.__ear = this; }
+  stop() { this.onend(); }
+  abort() { this.onend(); }
+};
+window.say = (text) => { const e = window.__ear; e.onresult({results: [{isFinal: true, 0: {transcript: text}}]}); e.onend(); };
+"""
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.add_init_script(FAKE)
+    page.goto(base)
+
+    def say(text):
+        page.get_by_role("button", name="Tap to talk").click()
+        page.evaluate("t => say(t)", text)
+
+    page.screenshot(path=shots / "1-start.png", full_page=True)
+    page.get_by_role("button", name="Start talking").click()
+    say("Good morning Margaret, my name is Asha. May I come in?")
+    page.locator("li.margaret").first.wait_for()
+    check("Margaret answers a spoken line", page.locator("li.margaret").count() == 1)
+    page.get_by_role("button", name="Tap to talk").wait_for()
+    check("her answer is read aloud", page.evaluate("__spoken.length") == 1)
+    page.get_by_role("button", name="Show trainer view").click()
+    check("trainer view names what was noticed", page.get_by_text("asked permission").count() == 1)
+    page.screenshot(path=shots / "2-talk.png", full_page=True)
+
+    page.get_by_role("button", name="Tap to talk").click()
+    page.evaluate("__ear.onerror({error: 'not-allowed'}); __ear.onend()")
+    check("a blocked microphone is explained", page.get_by_text("The microphone is blocked").count() == 1)
+
+    page.get_by_role("button", name="Type instead").click()
+    page.get_by_label("Say it in writing").fill("<img src=x onerror=alert(1)> Hurry up, you have to shower now")
+    page.get_by_role("button", name="Send").dblclick()
+    page.locator("li.margaret").nth(1).wait_for()
+    check("a double click sends once", page.locator("li.student").count() == 2)
+    check("typed markup stays text", page.locator("li img").count() == 0)
+    page.get_by_role("button", name="Tap to talk").wait_for()
+
+    say("I can't do this, I'm crying")
+    page.get_by_text("Let's stop here for now").wait_for()
+    check("distress stops the role play", page.locator("li.margaret").count() == 0)
+    check("the trainer message is spoken", "trainer" in page.evaluate("__spoken.at(-1)"))
+    page.screenshot(path=shots / "3-paused.png", full_page=True)
+    page.get_by_role("button", name="End here").click()
+    text = page.locator("main").inner_text()
+    check("feedback covers the three areas", all(a in text for a in ("Communication", "Consent", "Dignity")))
+    check("distressed words are not quoted", "crying" not in text)
+    page.screenshot(path=shots / "4-feedback.png", full_page=True)
+
+    page.get_by_role("button", name="Practise again").click()
+    page.get_by_role("button", name="Start talking").click()
+    check("a new talk starts empty", page.locator("li").count() == 0)
+    page.route("**/api/turn", lambda r: r.abort())
+    say("Hello Margaret")
+    page.get_by_text("simpler built-in lines").wait_for()
+    check("a lost connection does not stop the practice", page.locator("li.margaret").count() == 1)
+    page.get_by_role("button", name="Tap to talk").wait_for()
+    say("I'm having a panic attack")
+    page.get_by_text("Let's stop here for now").wait_for()
+    check("distress is caught without a connection", True)
+
+    wide = page.evaluate("document.documentElement.scrollWidth > innerWidth")
+    check("no sideways scroll on a phone", not wide)
+    real = [e for e in errors if "ERR_FAILED" not in e]
+    check(f"no console errors {real}", not real)
+    browser.close()
+sys.exit(1 if failed else 0)

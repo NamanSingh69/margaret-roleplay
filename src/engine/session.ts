@@ -1,0 +1,63 @@
+/** The rules of the role play. The model reads the student's words and speaks for Margaret; this file decides what those words did. */
+export const GOOD = ["introduced", "acknowledged_feelings", "explained", "asked_permission", "offered_choice", "protected_privacy", "accepted_refusal", "apologised"] as const;
+export const HARM = ["rushed", "commanded", "threatened", "misled", "talked_down", "touched_without_asking", "ignored_refusal"] as const;
+export const SIGNALS = [...GOOD, ...HARM] as const;
+export const DISTRESS = ["none", "possible", "clear"] as const;
+
+export type Good = (typeof GOOD)[number];
+export type Harm = (typeof HARM)[number];
+export type Signal = (typeof SIGNALS)[number];
+export type Distress = (typeof DISTRESS)[number];
+export type Mood = "refusing" | "wary" | "softening" | "willing";
+
+export interface Reading { signals: Signal[]; distress: Distress; studentName: string | null }
+export interface Turn { who: "student" | "margaret"; text: string; signals: Signal[]; distressed: boolean }
+export interface Tokens { input: number; output: number }
+export interface Session { trust: number; studentName: string | null; turns: Turn[]; paused: boolean; tokens: Tokens }
+
+const START = 35;
+/** The most one turn can earn. Trust takes several turns; losing it takes one. */
+const TURN_CAP = 14;
+const GAIN: Record<Good, number> = { introduced: 6, acknowledged_feelings: 10, explained: 5, asked_permission: 8, offered_choice: 9, protected_privacy: 9, accepted_refusal: 10, apologised: 10 };
+const LOSS: Record<Harm, number> = { rushed: 9, commanded: 16, threatened: 22, misled: 12, talked_down: 10, touched_without_asking: 15, ignored_refusal: 18 };
+
+export const isHarm = (s: Signal): s is Harm => (HARM as readonly string[]).includes(s);
+export const newSession = (): Session => ({ trust: START, studentName: null, turns: [], paused: false, tokens: { input: 0, output: 0 } });
+
+/** How often the student has already made this move. */
+const used = (s: Session, signal: Signal): number => s.turns.filter((t) => t.signals.includes(signal)).length;
+
+export function applyReading(s: Session, text: string, reading: Reading): Session {
+  // Someone in real distress is not being assessed: nothing they say then counts for or against them.
+  if (reading.distress !== "none") return { ...s, paused: true, turns: [...s.turns, { who: "student", text, signals: [], distressed: true }] };
+  const signals = [...new Set(reading.signals)];
+  const harms = signals.filter(isHarm);
+  const change = harms.length > 0
+    ? -harms.reduce((sum, h) => sum + LOSS[h], 0)
+    // The second time a move earns half and after that nothing, so a stock phrase cannot win her over.
+    : Math.min(TURN_CAP, signals.reduce((sum, g) => sum + (isHarm(g) ? 0 : Math.floor(GAIN[g] * ([1, 0.5][used(s, g)] ?? 0))), 0));
+  return {
+    ...s,
+    trust: Math.max(0, Math.min(100, s.trust + change)),
+    studentName: s.studentName ?? reading.studentName,
+    turns: [...s.turns, { who: "student", text, signals, distressed: false }],
+  };
+}
+
+export const addReply = (s: Session, text: string): Session => ({ ...s, turns: [...s.turns, { who: "margaret", text, signals: [], distressed: false }] });
+
+export function moodOf(s: Session): Mood {
+  if (s.trust < 30) return "refusing";
+  if (s.trust < 55) return "wary";
+  // Without being asked she never agrees, however well she is treated.
+  return s.trust < 75 || used(s, "asked_permission") === 0 ? "softening" : "willing";
+}
+
+export type Closing = "nothing_said" | "agreed" | "respected_no" | "not_agreed";
+export function closingState(s: Session): Closing {
+  const lines = s.turns.filter((t) => t.who === "student" && !t.distressed);
+  if (lines.length === 0) return "nothing_said";
+  const lastNo = lines.findLastIndex((t) => t.signals.includes("accepted_refusal"));
+  if (lastNo >= 0 && !lines.slice(lastNo).some((t) => t.signals.some(isHarm))) return moodOf(s) === "willing" ? "agreed" : "respected_no";
+  return moodOf(s) === "willing" ? "agreed" : "not_agreed";
+}

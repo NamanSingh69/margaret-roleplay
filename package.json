@@ -1,0 +1,16 @@
+{
+  "name": "margaret-roleplay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "vite build && node server/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "eval": "node scripts/eval.ts",
+    "ci": "npm run typecheck && npm run test && vite build"
+  },
+  "dependencies": { "zod": "^4.6.7" },
+  "devDependencies": { "@types/node": "^26.6.12", "typescript": "^6.0.3", "vite": "^8.4.5", "vitest": "^5.1.2" }
+}
