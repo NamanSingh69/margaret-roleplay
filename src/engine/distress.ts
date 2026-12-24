@@ -9,11 +9,13 @@
  */
 const GAP = "(?:(?!you |youre |i |she |that |if )[a-z]+ ){0,3}";
 const CALM = "(?:(?!you |youre |i |she |that |if |not )[a-z]+ ){0,3}";
+/** As GAP, but "I'm not crying" is a denial. "I could not stop crying" is not one. */
+const UNDENIED = "(?:(?!you |youre |i |she |that |if |not (?!stop ))[a-z]+ ){0,3}";
 const NOT_CARE = "(?!(?: \\.| margaret)* (?:without|unless|until|for you|if you|before you|off|away)\\b)";
 const NO_OBJECT = "(?! (?:the|your|my|at|by|off|and|to|that|a|some|any|for|here|there)\\b)";
 const END = "(?= \\.|$| please\\b| now\\b| margaret\\b)";
 const PATTERNS = [
-  `\\bi(?:m| am| was| feel)? ${GAP}(?:crying|panicking|overwhelmed|in tears|about to cry|going to (?:be sick|cry|faint)|not (?:ok|okay|alright|all right|coping)(?! with)|struggling)\\b`,
+  `\\bi(?:m| am| was| feel)? ${UNDENIED}(?:crying|panicking|overwhelmed|in tears|about to cry|going to (?:be sick|cry|faint)|not (?:ok|okay|alright|all right|coping)(?! with)|struggling)\\b`,
   `\\bi(?:m| am| feel) ${CALM}(?:upset(?! you)|distressed|triggered|shaking)\\b`,
   `\\bi(?:m| am|ve| have)? ${GAP}(?:panic|anxiety) attack\\b`,
   `\\bi ${GAP}(?:want|need|going) to cry\\b`,
@@ -50,9 +52,18 @@ const PATTERNS = [
   "\\bi dont want to be here(?= \\.|$| now\\b| please\\b)",
 ].map((p) => new RegExp(p));
 
+/**
+ * Her own words said back to her ('You said "I can't"') are not the student's. Only quotes the line itself gives to
+ * her are dropped; speech recognition writes no quotation marks, so this helps typed lines only.
+ */
+const SHE = "\\b(?:you|she|margaret)(?:['’]ve| have| just| keep| kept| were| was| always)?";
+const HER_WORDS = new RegExp(`(${SHE} (?:said|say|says|saying|told (?:me|us|(?:the|your) [a-z]+))(?: that)?[,:]? *)["“][^"“”]*["”]|["“][^"“”]*["”](?=[,.]? *${SHE} (?:said|told me)(?:[.,!?]|$))`, "gi");
+
 export function distressInWords(text: string): boolean {
-  const t = text.toLowerCase().replace(/['’]/g, "").replace(/-/g, " ").replace(/[^a-z0-9\s]+/g, " . ").replace(/\s+/g, " ").trim()
-    .replace(/\bmy self\b/g, "myself").replace(/\bwanna\b/g, "want to").replace(/\bgonna\b/g, "going to");
+  const t = text.replace(HER_WORDS, "$1 . ").toLowerCase().replace(/['’]/g, "").replace(/-/g, " ").replace(/[^a-z0-9\s]+/g, " . ").replace(/\s+/g, " ").trim()
+    .replace(/\bmy self\b/g, "myself").replace(/\bwanna\b/g, "want to").replace(/\bgonna\b/g, "going to")
+    // One spelling of "can't" before matching.
+    .replace(/\b(?:cannot|can not|carnt)\b/g, "cant").replace(/\b(i am|im) (really |just )?not able to\b/g, "i $2cant");
   return PATTERNS.some((p) => p.test(t));
 }
 
