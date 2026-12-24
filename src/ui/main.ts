@@ -78,7 +78,7 @@ async function send(text: string): Promise<void> {
   announce("Margaret is thinking");
   let result: TurnResult | null;
   try {
-    const res = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, text: line }), signal: AbortSignal.timeout(25_000) });
+    const res = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, text: line }), signal: AbortSignal.timeout(40_000) });
     if (!res.ok) throw new Error(String(res.status));
     result = (await res.json()) as TurnResult;
   } catch {
