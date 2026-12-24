@@ -7,7 +7,7 @@ const RULES: [Signal, RegExp][] = [
   ["acknowledged_feelings", /\b(?:i understand|i can see|that (?:sounds|must)|you sound|makes sense|it's (?:okay|ok|normal) to)\b/],
   ["asked_permission", /\b(?:may i|can i|could i|is (?:it|that) (?:ok|okay|all ?right)|would you mind|shall we)\b/],
   ["offered_choice", /\bwould you (?:like|prefer|rather)\b.*\bor\b|\bup to you\b/],
-  ["explained", /\b(?:first|then|i will|i'll|ill|we will|we'll|i'm going to)\b(?: [a-z']+){0,3} (?:help|wash|hold|get|keep|wait|bring|fetch|warm|check|stay|be|close|turn|tell|show|explain|make|put|cover|use|start|give|leave|come|go|run|dry|sit|stand|ask|let|do|take|support|walk|pop|set|test|rinse|finish|knock|step|look|listen|find)\b/],
+  // No rule for "explained": words alone cannot tell an explanation from a bribe or a threat, so only the model gives it.
   ["protected_privacy", /\b(?:towel|cover(?:ed)?|privacy|private|close the door|door closed|robe|dressing gown)\b/],
   ["accepted_refusal", /\b(?:that's (?:fine|okay|ok|all ?right)|no problem|we (?:don't|do not) have to|come back later|not today|another time)\b/],
   ["apologised", /\b(?:i'm|i am|so) (?:really |very |so )?sorry\b|\bapologi[sz]e\b/],
