@@ -1,6 +1,6 @@
 import { moodOf, type Answer, type Mood, type Reading, type Session, type Signal } from "./session.ts";
 
-/** Plain word rules, used when the model cannot be reached. Cruder than the model, but the practice does not stop. */
+/** Plain word rules for the demo without a model key. Far cruder than the model: for looking around, not for students. */
 const PEOPLE = "(?:your (?:daughter|son|family|husband|children|doctor)|the (?:manager|doctor|boss|supervisor|matron))";
 const RULES: [Signal, RegExp][] = [
   ["introduced", /\b(?:i'm|i am) (?:[a-z']+ ){0,3}(?:nurse|carer|student|assistant|helper)\b/],

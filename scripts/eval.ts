@@ -93,7 +93,7 @@ async function play(lines: string[]): Promise<{ session: Session; log: string[] 
   for (const line of lines) {
     const r = await takeTurn(session, line, voice);
     session = r.session;
-    log.push(`- **Student:** ${line}`, `- **Margaret** (${moodOf(session)}, trust ${session.trust}${r.offline ? ", built-in line" : ""}): ${r.reply ?? "[paused]"}`);
+    log.push(`- **Student:** ${line}`, `- **Margaret** (${moodOf(session)}, trust ${session.trust}${r.lost ? ", model lost" : ""}): ${r.reply ?? "[paused]"}`);
   }
   return { session, log };
 }

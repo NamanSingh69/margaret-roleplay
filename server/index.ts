@@ -47,6 +47,8 @@ export function app(voice: Voice | null) {
       // Another site can point its own name at this computer. It must not get to use the key.
       if (!/^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(req.headers.host ?? "")) return json(res, 403, { error: "Open this page at localhost." });
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
+      // So the page can say before the first line that there is no model.
+      if (path === "/api/mode") return json(res, 200, { model: voice !== null });
       if (path === "/api/turn") {
         if (req.method !== "POST" || !req.headers["content-type"]?.startsWith("application/json")) return json(res, 405, { error: "Send JSON with POST." });
         let parsed;

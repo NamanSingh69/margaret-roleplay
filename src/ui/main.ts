@@ -13,7 +13,13 @@ if (!root) throw new Error("no #app");
 const app = root;
 
 let screen: Screen = "start", busy: Busy = "idle", session: Session = newSession();
-let heard = "", problem = "", offline = false, anyOffline = false, showNotes = false, typing = !canListen();
+let heard = "", problem = "", anyOffline = false, showNotes = false, typing = !canListen();
+/** No model at all, so the word rules run the talk. Until the server has said so, a real session is assumed. */
+let demo = false;
+/** A line kept while the connection to the model is lost. Nothing else can be said until it is sent. */
+let unsent = "";
+const LOST = "The connection to the model is lost, so the practice is paused. Your line is kept: Margaret has not heard it and it is not marked. If this is hard for you, press \"I need a break\".";
+const DEMO = "There is no model here, so this is a demo with simpler built-in lines. They miss a lot, including much distress. Only for looking around, not for students.";
 let ear: ReturnType<typeof listen> | null = null;
 /** The student stopped the role play, by the button or by what they said. */
 let stopped = false;
@@ -60,6 +66,7 @@ async function send(text: string): Promise<void> {
   if (!line || busy === "thinking") return;
   // On everything that was said, before it is shortened and before it leaves this page.
   if (distressInWords(text)) {
+    unsent = "";
     session = applyReading(session, line, { signals: [], distress: "clear", studentName: null });
     await takeBreak();
     return;
@@ -69,23 +76,35 @@ async function send(text: string): Promise<void> {
   busy = "thinking"; heard = line; problem = "";
   render();
   announce("Margaret is thinking");
-  let result: TurnResult;
+  let result: TurnResult | null;
   try {
     const res = await fetch("/api/turn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ session, text: line }), signal: AbortSignal.timeout(25_000) });
     if (!res.ok) throw new Error(String(res.status));
     result = (await res.json()) as TurnResult;
   } catch {
-    // The same rules run here, so a dropped connection never hides a cry for help.
-    result = await takeTurn(session, line, null);
+    // Only the demo may go on by itself. In a real session the word rules never stand in for the model.
+    result = demo ? await takeTurn(session, line, null) : null;
   }
   if (mine !== visit) return;
-  session = result.session; offline = result.offline; anyOffline ||= offline; heard = "";
+  heard = "";
+  if (!result || result.lost) {
+    if (result) session = result.session;
+    unsent = line; busy = "idle";
+    render();
+    announce(LOST);
+    app.querySelector<HTMLElement>("#retry")?.focus();
+    return;
+  }
+  const wasHeld = unsent !== "";
+  unsent = ""; session = result.session; demo = result.offline; anyOffline ||= demo;
   if (session.paused || result.reply === null) {
     await takeBreak();
     return;
   }
   busy = "speaking";
   render();
+  // "Try again" is gone now, so the keyboard goes back to where the next line is said.
+  if (wasHeld) app.querySelector<HTMLElement>("#mic, #line")?.focus({ preventScroll: true });
   if (!("speechSynthesis" in window)) announce(`Margaret: ${result.reply}`);
   await speak(result.reply, "margaret");
   if (mine !== visit || busy !== "speaking") return;
@@ -128,8 +147,9 @@ const start = (): Node => el("section", { className: "card" },
     el("li", { textContent: "She may still say no at the end. Respecting that is a good result." }),
     el("li", { textContent: "Margaret is not real. Do not use the name or story of anyone you care for." }),
     el("li", { textContent: "If this gets hard for you, say or press \"I need a break\". The role play stops at once." })),
-  button("Start talking", () => { session = newSession(); offline = anyOffline = stopped = shortened = false; go("talk"); }, "primary"),
-  el("p", { className: "small", textContent: `Your browser turns your speech into text, and may use its maker's online service for that. The text goes to Google's ${MODEL} to answer. This app stores no recording and no transcript.` }),
+  demo && el("p", { className: "note", textContent: DEMO }),
+  button("Start talking", () => { session = newSession(); unsent = ""; anyOffline = stopped = shortened = false; go("talk"); }, "primary"),
+  el("p", { className: "small", textContent: `Your browser turns your speech into text, and may use its maker's online service for that.${demo ? "" : ` The text goes to Google's ${MODEL} to answer.`} This app stores no recording and no transcript.` }),
   !canListen() && el("p", { className: "note", textContent: "This browser cannot listen. You can type instead, or open this page in Chrome or Edge." }));
 
 function transcript(): Node {
@@ -141,7 +161,7 @@ function transcript(): Node {
       el("p", { textContent: t.text }),
       showNotes && t.who === "student" && el("p", { className: "tags" }, ...(t.signals.length ? t.signals.map((s) => el("span", { className: isHarm(s) ? "tag harm" : "tag good", textContent: `${isHarm(s) ? "−" : "+"} ${s.replaceAll("_", " ")}` })) : [el("span", { className: "tag", textContent: "nothing noted" })]))));
   }
-  if (busy === "thinking") list.append(el("li", { className: "student" }, el("span", { className: "who", textContent: "You" }), el("p", { textContent: heard })));
+  if (busy === "thinking" || unsent) list.append(el("li", { className: "student" }, el("span", { className: "who", textContent: "You" }), el("p", { textContent: unsent || heard })));
   return list;
 }
 
@@ -162,17 +182,20 @@ function conversation(): Node {
     el("label", { htmlFor: "line", textContent: "Say it in writing" }), box, el("button", { type: "submit", textContent: "Send", id: "send", aria: { disabled: String(busy === "thinking") } }));
   return el("section", { className: "room" },
     el("header", {}, el("h1", { tabIndex: -1, textContent: "Margaret, room 12" }), el("div", { className: "row" }, button("I need a break", () => void takeBreak(), "", "break"), button("Finish", () => go("feedback"), "", "finish"))),
-    session.turns.length === 0 && busy !== "thinking" && el("p", { className: "scene", textContent: "She is in her armchair by the window, in her dressing gown, with the radio on low. She looks up when you knock." }),
+    session.turns.length === 0 && busy !== "thinking" && !unsent && el("p", { className: "scene", textContent: "She is in her armchair by the window, in her dressing gown, with the radio on low. She looks up when you knock." }),
     transcript(),
     shortened && el("p", { className: "note", textContent: "That was a lot at once. Margaret heard only the first part. Try shorter sentences." }),
-    offline && el("p", { className: "note", textContent: "The model could not be reached, so Margaret is using simpler built-in lines." }),
+    demo && el("p", { className: "note", textContent: DEMO }),
     showNotes && el("p", { className: "mood", textContent: `Trainer view: Margaret is ${moodOf(session)}, trust ${session.trust} of 100` }),
     el("footer", {},
-      el("p", { className: "status", id: "heard", textContent: problem || (busy === "listening" && heard) || STATUS[busy] }),
-      canListen() && button(busy === "listening" ? "I've finished" : busy === "speaking" ? "Interrupt and talk" : "Tap to talk", talk, `mic ${busy}`, "mic", busy === "thinking"),
-      typing ? form : null,
+      unsent && busy !== "thinking"
+        ? el("p", { className: "note", textContent: LOST })
+        : el("p", { className: "status", id: "heard", textContent: problem || (busy === "listening" && heard) || STATUS[busy] }),
+      unsent ? button("Try again", () => void send(unsent), "primary", "retry", busy === "thinking") : null,
+      !unsent && canListen() && button(busy === "listening" ? "I've finished" : busy === "speaking" ? "Interrupt and talk" : "Tap to talk", talk, `mic ${busy}`, "mic", busy === "thinking"),
+      !unsent && typing ? form : null,
       el("div", { className: "row quiet" },
-        canListen() && button(typing ? "Hide the text box" : "Type instead", () => { typing = !typing; render(); }, "link", "typing"),
+        !unsent && canListen() && button(typing ? "Hide the text box" : "Type instead", () => { typing = !typing; render(); }, "link", "typing"),
         button(showNotes ? "Hide trainer view" : "Show trainer view", () => { showNotes = !showNotes; render(); }, "link", "notes"))));
 }
 
@@ -198,7 +221,7 @@ function feedback(): Node {
       el("p", {}, el("strong", { textContent: "Try next: " }), a.tryNext),
       ...a.quotes.map((q) => el("blockquote", { textContent: `You said: “${q}”` })))) : []),
     stopped && el("p", { className: "note", textContent: "You stopped the role play. If it was hard for you, please still talk to your trainer today." }),
-    anyOffline && el("p", { className: "note", textContent: "Part of this talk was read by simple word rules, because the model could not be reached. They miss a lot, so trust this feedback less." }),
+    anyOffline && el("p", { className: "note", textContent: "This talk was read by simple word rules, with no model. They miss a lot. Only for looking around, not for students." }),
     button("Practise again", () => go("start"), "primary"),
     el("p", { className: "small", textContent: `This is practice feedback from fixed rules, not an assessment. Your trainer's view comes first.${paid ? ` This talk used ${(session.tokens.input + session.tokens.output).toLocaleString("en")} tokens, about $${sessionCostUsd(session.tokens).toFixed(4)} at the paid price.` : ""}` }));
 }
@@ -210,8 +233,13 @@ function render(): void {
   const box = app.querySelector<HTMLInputElement>("#line");
   if (box) box.value = draft;
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
-  if (screen === "talk" && session.turns.length > 0) app.querySelector("footer")?.scrollIntoView({ block: "end" });
+  if (screen === "talk" && (session.turns.length > 0 || unsent)) app.querySelector("footer")?.scrollIntoView({ block: "end" });
 }
 
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 render();
+// Asked at once, so the start page can say when there is no model. No answer leaves it as a real session.
+void fetch("/api/mode").then(async (res) => {
+  demo = ((await res.json()) as { model?: boolean }).model === false;
+  if (demo) render();
+}).catch(() => undefined);

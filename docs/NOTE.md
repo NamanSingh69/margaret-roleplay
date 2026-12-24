@@ -9,7 +9,7 @@
 3. **A respected no is a good ending.** The tool never treats the shower as the goal. It says Margaret agreed only if she really said yes, and the yes is lost if the student turns harsh.
 4. **Distress is checked in code first.** Clear words stop the role play before any model is asked. The model looks for less obvious signs. The message that sends the student to their trainer is fixed text, never written by a model. What the student said at that moment is not marked, quoted or used again.
 5. **Feedback comes from fixed rules.** It covers communication, consent and dignity, and quotes only what the student said. A trainer can read and change every sentence.
-6. **It keeps working when the model does not.** Simpler built-in lines take over, and the page and the feedback say so.
+6. **It pauses when the model does not answer.** Nothing is scored, the student's line is kept, and the page offers to try again. Simple built-in lines are only for the demo without a key.
 
 ## Limitations
 

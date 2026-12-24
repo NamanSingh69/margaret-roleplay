@@ -15,6 +15,14 @@ def check(name, ok):
         failed.append(name)
 
 
+def shows(page, text):
+    try:
+        page.get_by_text(text).first.wait_for(timeout=3000)
+        return True
+    except Exception:
+        return False
+
+
 # The browser's own speech is replaced, so the check also runs on a computer without sound.
 FAKE = """
 window.__spoken = [];
@@ -42,8 +50,10 @@ with sync_playwright() as p:
         page.wait_for_timeout(60)
         page.evaluate("t => say(t)", text)
 
+    check("without a key the start page says it is not for students", shows(page, "not for students"))
     page.screenshot(path=shots / "1-start.png", full_page=True)
     page.get_by_role("button", name="Start talking").click()
+    check("without a key the talk says it is not for students", shows(page, "not for students"))
     say("Good morning Margaret, my name is Asha. May I come in?")
     page.locator("li.margaret").first.wait_for()
     check("Margaret answers a spoken line", page.locator("li.margaret").count() == 1)
@@ -97,6 +107,7 @@ with sync_playwright() as p:
     page.route("**/api/turn", lambda r: r.abort())
     say("Hello Margaret")
     page.get_by_text("simpler built-in lines").wait_for()
+    page.locator("li.margaret").first.wait_for()
     check("a lost connection does not stop the practice", page.locator("li.margaret").count() == 1)
     page.get_by_role("button", name="Tap to talk").wait_for()
     say("I'm having a panic attack")
@@ -108,6 +119,56 @@ with sync_playwright() as p:
     page.get_by_role("button", name="End here").click()
     check("the feedback sends a student who stopped to the trainer", page.get_by_text("please still talk to your trainer").count() == 1)
     check("distress is caught without a connection", True)
+
+    # A real session: the server has a model. The answers are faked here, so no model is called.
+    real = browser.new_page(viewport={"width": 390, "height": 844})
+    real.on("pageerror", lambda e: errors.append(str(e)))
+    real.add_init_script(FAKE)
+    real.route("**/api/mode", lambda r: r.fulfill(json={"model": True}))
+    real.route("**/api/turn", lambda r: r.abort())
+    real.goto(base)
+
+    def write(text):
+        real.get_by_label("Say it in writing").fill(text)
+        real.get_by_role("button", name="Send").click()
+
+    def lines(who):
+        return real.locator(f"li.{who}").count()
+
+    check("with a model there is no demo warning", "not for students" not in real.locator("main").inner_text())
+    real.get_by_role("button", name="Start talking").click()
+    real.get_by_role("button", name="Type instead").click()
+    write("Hello Margaret")
+    check("a lost connection pauses the talk and says so", shows(real, "connection to the model is lost"))
+    check("Margaret does not answer and the line is kept", lines("margaret") == 0 and lines("student") == 1 and shows(real, "Hello Margaret"))
+    check("nothing new can be said while paused", real.get_by_label("Say it in writing").count() == 0 and real.get_by_role("button", name="Tap to talk").count() == 0)
+    real.screenshot(path=shots / "5-lost.png", full_page=True)
+
+    # The server is there but its model is not.
+    real.unroute("**/api/turn")
+    real.route("**/api/turn", lambda r: r.fulfill(json={"session": r.request.post_data_json["session"], "reply": None, "offline": False, "lost": True}))
+    real.get_by_role("button", name="Try again").click()
+    real.locator("#retry[aria-disabled=false]").wait_for()
+    check("trying again while it is still down keeps one line", lines("margaret") == 0 and lines("student") == 1)
+    real.unroute("**/api/turn")
+
+    # The model is back: the server's own answer, marked as coming from a model.
+    def answered(route):
+        route.fulfill(json={**route.fetch().json(), "offline": False})
+
+    real.route("**/api/turn", answered)
+    real.get_by_role("button", name="Try again").click()
+    real.locator("li.margaret").first.wait_for()
+    check("try again sends the kept line once", lines("student") == 1 and lines("margaret") == 1)
+
+    real.route("**/api/turn", lambda r: r.abort())
+    write("Shall we sit for a minute?")
+    real.get_by_role("button", name="Try again").wait_for()
+    real.get_by_role("button", name="I need a break").click()
+    check("a break works while the connection is lost", shows(real, "Let's stop here for now"))
+    real.get_by_role("button", name="go back to Margaret").click()
+    real.get_by_role("button", name="Finish").click()
+    check("a line that was never heard is not marked", "Shall we sit" not in real.locator("main").inner_text())
 
     wide = page.evaluate("document.documentElement.scrollWidth > innerWidth")
     check("no sideways scroll on a phone", not wide)

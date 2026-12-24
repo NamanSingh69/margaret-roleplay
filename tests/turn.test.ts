@@ -39,11 +39,14 @@ describe("one turn", () => {
     expect(r).toMatchObject({ reply: null, session: { paused: true } });
     expect(v.reply).not.toHaveBeenCalled();
   });
-  it.each([["the reading fails", { read: down }], ["the reply fails", { reply: down }]])("still answers when %s", async (_n, over) => {
+  // Until 24 Dec 2026 these expected a word-rule answer. Those rules miss most distress, so a lost model now pauses.
+  it.each([["the reading fails", { read: down }], ["the reply fails", { reply: down }]])("pauses, scoring nothing, when %s", async (_n, over) => {
     const r = await takeTurn(newSession(), "Hello Margaret, my name is Asha", voice(over));
-    expect(r.reply).toBeTruthy();
-    expect(r.offline).toBe(true);
-    expect(r.session.studentName).toBe("Asha");
+    expect(r).toMatchObject({ reply: null, lost: true, offline: false });
+    expect(r.session.turns).toEqual([]);
+    expect(r.session.trust).toBe(newSession().trust);
+    expect(r.session.studentName).toBeNull();
+    expect(r.session.paused).toBe(false);
   });
 });
 
