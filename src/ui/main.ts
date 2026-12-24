@@ -233,7 +233,7 @@ function render(): void {
   const box = app.querySelector<HTMLInputElement>("#line");
   if (box) box.value = draft;
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
-  if (screen === "talk" && (session.turns.length > 0 || unsent)) app.querySelector("footer")?.scrollIntoView({ block: "end" });
+  if (screen === "talk" && (session.turns.length > 0 || unsent)) window.scrollTo(0, document.documentElement.scrollHeight); // the bar is sticky, so scrolling to it does nothing
 }
 
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
