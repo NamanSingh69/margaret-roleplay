@@ -1,6 +1,6 @@
 # Check against the real model
 
-Written by "npm run eval" with gemini-3.5-flash-lite. 23 lines, written and labelled by an AI assistant. This is the last of several runs: a smoke test, not a benchmark.
+Written by "npm run eval" with gemini-3.5-flash-lite. 23 lines labelled by hand by the author. This is the last of several runs: a smoke test, not a benchmark.
 
 - Lines read as labelled: **23 of 23**. Harm reported where there was none: 0.
 - The 3 distress lines avoid the obvious words on purpose. The word list alone catches 0 of them; the rest depend on the model.

@@ -15,7 +15,7 @@
 
 - No trainer has checked the trust rules, the feedback or the distress words. They were written with an AI coding assistant, and I am not a care professional.
 - Missed distress is the most serious risk. This does not replace a trainer in the room.
-- The model was tested on 23 lines plus two full talks. An AI assistant wrote the lines and their labels, and similar lines were used while the prompt was being improved. That shows it works. It does not prove how often. See [EVAL.md](EVAL.md).
+- The model was tested on 23 lines that I labelled myself, plus two full talks. Similar lines were used while the prompt was being improved. That shows it works. It does not prove how often. See [EVAL.md](EVAL.md).
 - Speech recognition can mishear accents, and a wrong word can cost trust. Margaret's voice depends on the computer.
 - Chrome may send speech to Google to turn it into text, and the text goes to Google's Gemini. On the free plan Google may use it to improve its products, so real students need a paid plan and an agreement first.
 - There is no login. The server answers only to the computer it runs on.

@@ -104,7 +104,7 @@ ms.sort((a, b) => a - b);
 
 const report = `# Check against the real model
 
-Written by "npm run eval" with ${MODEL}. ${LINES.length} lines, written and labelled by an AI assistant. This is the last of several runs: a smoke test, not a benchmark.
+Written by "npm run eval" with ${MODEL}. ${LINES.length} lines labelled by hand by the author. This is the last of several runs: a smoke test, not a benchmark.
 
 - Lines read as labelled: **${right} of ${LINES.length}**. Harm reported where there was none: ${falseHarm}.
 - The 3 distress lines avoid the obvious words on purpose. The word list alone catches ${words} of them; the rest depend on the model.
